@@ -173,7 +173,7 @@ class InvitacionesTest extends TestCase
 
         $this->comoRecienLlegada($usuario)->get('/favoritos')
             ->assertOk()
-            ->assertInertia(fn (Assert $p) => $p->has('pistas', 1)->etc());
+            ->assertInertia(fn (Assert $p) => $p->has('grupos', 1)->has('grupos.0.pistas', 1)->etc());
     }
 
     public function test_una_invitacion_vencida_no_da_acceso(): void
