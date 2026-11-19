@@ -9,7 +9,8 @@ import {
     SkipForward,
     X,
 } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import CaratulaAmpliada from '@/components/CaratulaAmpliada.vue';
 import { useReproductor } from '@/composables/useReproductor';
 
 const {
@@ -46,6 +47,9 @@ const reloj = (segundos: number) => {
 const progreso = computed(() =>
     duracion.value ? (posicion.value / duracion.value) * 100 : 0,
 );
+
+const caratulaAbierta = ref(false);
+const sinPortada = ref(false);
 
 const VELOCIDADES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
@@ -85,11 +89,27 @@ const siguienteVelocidad = () => {
         </div>
 
         <div class="mx-auto flex max-w-5xl items-center gap-3 px-3 py-2.5">
-            <img
+            <button
+                type="button"
+                class="hidden size-11 shrink-0 cursor-zoom-in overflow-hidden rounded-md sm:block"
+                :class="sinPortada && 'invisible'"
+                aria-label="Ampliar la carátula"
+                @click="caratulaAbierta = true"
+            >
+                <img
+                    :src="`/series/${actual.serieId}/portada`"
+                    alt=""
+                    class="size-full object-cover"
+                    @error="sinPortada = true"
+                    @load="sinPortada = false"
+                />
+            </button>
+
+            <CaratulaAmpliada
+                v-if="!sinPortada"
+                v-model:open="caratulaAbierta"
                 :src="`/series/${actual.serieId}/portada`"
-                alt=""
-                class="hidden size-11 shrink-0 rounded-md object-cover sm:block"
-                onerror="this.style.visibility = 'hidden'"
+                :titulo="actual.serie"
             />
 
             <div class="min-w-0 flex-1">

@@ -9,6 +9,7 @@ import {
     Smartphone,
 } from '@lucide/vue';
 import { computed, onMounted, ref } from 'vue';
+import CaratulaAmpliada from '@/components/CaratulaAmpliada.vue';
 import FilaDePista from '@/components/FilaDePista.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,6 +39,8 @@ defineOptions({
 });
 
 const { revisar, guardadas, guardar, borrar } = useOffline();
+
+const caratulaAbierta = ref(false);
 
 onMounted(revisar);
 
@@ -228,8 +231,12 @@ const subirPortada = (evento: Event) => {
                 audio, o una que dibujamos nosotros cuando no existe ninguna.
             -->
             <div class="w-40 shrink-0 space-y-2">
-                <div
-                    class="relative aspect-square overflow-hidden rounded-xl border bg-linear-to-br from-primary/25 via-primary/5 to-transparent"
+                <button
+                    type="button"
+                    class="relative block aspect-square w-full overflow-hidden rounded-xl border bg-linear-to-br from-primary/25 via-primary/5 to-transparent enabled:cursor-zoom-in"
+                    :disabled="!serie.portada"
+                    aria-label="Ampliar la carátula"
+                    @click="caratulaAbierta = true"
                 >
                     <img
                         v-if="serie.portada"
@@ -238,7 +245,14 @@ const subirPortada = (evento: Event) => {
                         class="size-full object-cover"
                         onerror="this.style.display = 'none'"
                     />
-                </div>
+                </button>
+
+                <CaratulaAmpliada
+                    v-if="serie.portada"
+                    v-model:open="caratulaAbierta"
+                    :src="serie.portada"
+                    :titulo="serie.titulo"
+                />
 
                 <template v-if="esAdmin">
                     <input

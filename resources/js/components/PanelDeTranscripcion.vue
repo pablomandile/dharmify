@@ -12,6 +12,7 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
+import { useCerrarConAtras } from '@/composables/useCerrarConAtras';
 import type { Marca } from '@/composables/useTranscripcion';
 import { useTranscripcion } from '@/composables/useTranscripcion';
 
@@ -34,6 +35,9 @@ const {
     irAPantallaCompleta,
     alNavegar,
 } = useTranscripcion();
+
+// En el celular, Atrás cierra el panel en vez de irse de la pantalla.
+useCerrarConAtras(abierto);
 
 const page = usePage();
 const esAdmin = computed(() => Boolean(page.props.auth?.esAdmin));
