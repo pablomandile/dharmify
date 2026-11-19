@@ -118,6 +118,52 @@ const cerrar = () => {
     abierto.value = false;
 };
 
+/**
+ * De qué panel se saltó a la pantalla completa.
+ *
+ * La pantalla completa es una página aparte, así que al entrar el panel se
+ * cierra. Volver tiene que dejar las cosas como estaban —la pantalla de antes
+ * con el panel abierto— y no mandar al álbum: se puede haber llegado desde
+ * Favoritos o desde una lista. Esto es lo que lo recuerda.
+ */
+const reabrirAlVolver = ref<{
+    pista: number;
+    titulo: string;
+    desde: string;
+} | null>(null);
+
+const irAPantallaCompleta = () => {
+    if (pistaAbierta.value !== null) {
+        reabrirAlVolver.value = {
+            pista: pistaAbierta.value,
+            titulo: ficha.value?.titulo ?? titulo.value,
+            desde: window.location.pathname + window.location.search,
+        };
+    }
+};
+
+/**
+ * Lo llama el panel en cada navegación. Si se está volviendo de la pantalla
+ * completa —con el botón o con el Atrás del celular, que pasan por el mismo
+ * evento— reabre el panel. La ficha sigue en memoria: no se vuelve a pedir.
+ *
+ * Sólo si se vuelve a la MISMA pantalla de antes: desde la pantalla completa
+ * también se puede ir a la biblioteca por el menú, y ahí aparecer con un panel
+ * abierto sería una sorpresa.
+ */
+const alNavegar = (componente: string, url: string) => {
+    if (componente === 'Transcripcion' || reabrirAlVolver.value === null) {
+        return;
+    }
+
+    const { pista, titulo: tituloDeLaPista, desde } = reabrirAlVolver.value;
+    reabrirAlVolver.value = null;
+
+    if (url === desde) {
+        void abrir(pista, tituloDeLaPista);
+    }
+};
+
 export function useTranscripcion() {
     return {
         abierto,
@@ -130,6 +176,9 @@ export function useTranscripcion() {
         abrir,
         recargar,
         cerrar,
+        reabrirAlVolver,
+        irAPantallaCompleta,
+        alNavegar,
         hayTexto: computed(() => Boolean(ficha.value?.texto)),
     };
 }

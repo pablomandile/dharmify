@@ -4,6 +4,7 @@ import { ArrowLeft, Download, Play } from '@lucide/vue';
 import TextoDeTranscripcion from '@/components/TextoDeTranscripcion.vue';
 import { Button } from '@/components/ui/button';
 import type { FichaDeTranscripcion } from '@/composables/useTranscripcion';
+import { useTranscripcion } from '@/composables/useTranscripcion';
 
 const props = defineProps<{ transcripcion: FichaDeTranscripcion }>();
 
@@ -19,7 +20,20 @@ defineOptions({
  * serie. Arrancar la reproducción sola al abrir una pantalla de lectura sería
  * una sorpresa desagradable en un colectivo.
  */
-const volver = `/series/${props.transcripcion.serieId}`;
+const serie = `/series/${props.transcripcion.serieId}`;
+
+const { reabrirAlVolver } = useTranscripcion();
+
+/*
+ * Volver es volver: a la pantalla de antes, con el panel abierto como estaba.
+ * Antes era un link fijo al álbum, y quien había llegado desde Favoritos o una
+ * lista terminaba en otro lado. Sólo cuando no hay de dónde volver —se entró
+ * por un link o se recargó— queda el álbum como respaldo.
+ */
+const vieneDelPanel =
+    reabrirAlVolver.value?.pista === props.transcripcion.pista;
+
+const volver = () => window.history.back();
 </script>
 
 <template>
@@ -27,8 +41,22 @@ const volver = `/series/${props.transcripcion.serieId}`;
 
     <div class="p-4">
         <div class="mx-auto max-w-2xl space-y-6">
+            <!--
+                Un botón y no un Link con @click: el Link de Inertia pisa el
+                onClick que le llega de afuera con el suyo.
+            -->
+            <button
+                v-if="vieneDelPanel"
+                type="button"
+                class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+                @click="volver"
+            >
+                <ArrowLeft class="size-4" />
+                Volver
+            </button>
             <Link
-                :href="volver"
+                v-else
+                :href="serie"
                 class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
             >
                 <ArrowLeft class="size-4" />
@@ -51,7 +79,7 @@ const volver = `/series/${props.transcripcion.serieId}`;
                 <div class="mt-4 flex flex-wrap gap-2">
                     <Button
                         :as="Link"
-                        :href="volver"
+                        :href="serie"
                         variant="outline"
                         size="sm"
                     >

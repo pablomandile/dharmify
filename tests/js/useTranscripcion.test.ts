@@ -144,3 +144,50 @@ describe('abrir', () => {
         expect(pedidos).toHaveBeenCalledTimes(2);
     });
 });
+
+/**
+ * Volver de la pantalla completa.
+ *
+ * El panel se cierra al entrar a la pantalla completa, que es otra página.
+ * Volver tiene que dejarlo como estaba, sobre la pantalla de antes —que puede
+ * ser Favoritos o una lista, no sólo el álbum—.
+ */
+describe('volver de la pantalla completa', () => {
+    const conLaFichaAbierta = async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => Response.json(fichaFalsa(7))),
+        );
+        window.history.replaceState(null, '', '/favoritos');
+
+        const panel = await cargar();
+        await panel.abrir(7, 'Primera charla');
+        panel.irAPantallaCompleta();
+        panel.cerrar();
+
+        return panel;
+    };
+
+    it('reabre el panel al volver a la pantalla de donde salió', async () => {
+        const { alNavegar, abierto, pistaAbierta, reabrirAlVolver } =
+            await conLaFichaAbierta();
+
+        alNavegar('Transcripcion', '/pistas/7/transcripcion');
+        expect(abierto.value).toBe(false);
+
+        alNavegar('Favoritos', '/favoritos');
+        expect(abierto.value).toBe(true);
+        expect(pistaAbierta.value).toBe(7);
+        expect(reabrirAlVolver.value).toBeNull();
+    });
+
+    it('no lo reabre si desde la pantalla completa se fue a otro lado', async () => {
+        const { alNavegar, abierto, reabrirAlVolver } =
+            await conLaFichaAbierta();
+
+        alNavegar('Biblioteca', '/biblioteca');
+
+        expect(abierto.value).toBe(false);
+        expect(reabrirAlVolver.value).toBeNull();
+    });
+});

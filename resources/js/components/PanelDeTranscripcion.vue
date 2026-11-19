@@ -31,6 +31,8 @@ const {
     titulo,
     recargar,
     cerrar,
+    irAPantallaCompleta,
+    alNavegar,
 } = useTranscripcion();
 
 const page = usePage();
@@ -181,9 +183,11 @@ const guardar = () => {
  * tapando la pantalla nueva. Es el mismo arreglo que ya tiene el menú lateral.
  */
 onUnmounted(
-    router.on('navigate', () => {
+    router.on('navigate', (evento) => {
         editando.value = false;
         cerrar();
+        // Volviendo de la pantalla completa, el panel se reabre.
+        alNavegar(evento.detail.page.component, evento.detail.page.url);
     }),
 );
 </script>
@@ -213,6 +217,7 @@ onUnmounted(
                         :href="ficha.urlCompleta"
                         variant="outline"
                         size="sm"
+                        @click="irAPantallaCompleta"
                     >
                         <Maximize2 class="size-4" />
                         Pantalla completa
