@@ -3,6 +3,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     Check,
+    Heart,
     ImageUp,
     Loader2,
     Pencil,
@@ -109,6 +110,28 @@ const alternarCarpetaOffline = () =>
     todaGuardadaOffline.value
         ? quitarCarpetaOffline()
         : guardarCarpetaOffline();
+
+/*
+ * El álbum entero en favoritos. Son las mismas marcas de cada pista puestas de
+ * una: el corazón se ve lleno sólo si están todas, y tocarlo así las saca.
+ */
+const albumFavorito = computed(
+    () => props.pistas.length > 0 && props.pistas.every((p) => p.favorita),
+);
+
+const marcandoAlbum = ref(false);
+
+const alternarAlbumFavorito = () =>
+    router.post(
+        `/series/${props.serie.id}/favoritos`,
+        {},
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => (marcandoAlbum.value = true),
+            onFinish: () => (marcandoAlbum.value = false),
+        },
+    );
 
 const etiquetaTipo: Record<string, string> = {
     retiro: 'Retiro',
@@ -377,7 +400,31 @@ const subirPortada = (evento: Event) => {
             </div>
         </div>
 
-        <div class="flex justify-end">
+        <div class="flex flex-wrap justify-end gap-2">
+            <Button
+                variant="outline"
+                size="sm"
+                :disabled="!pistas.length || marcandoAlbum"
+                :class="albumFavorito && 'border-primary/40 text-primary'"
+                :title="
+                    albumFavorito
+                        ? 'Todo el álbum está en favoritos — tocá para quitarlo'
+                        : 'Marcar todas las enseñanzas del álbum como favoritas'
+                "
+                :aria-label="
+                    albumFavorito
+                        ? 'Quitar el álbum de favoritos'
+                        : 'Marcar el álbum entero como favorito'
+                "
+                @click="alternarAlbumFavorito"
+            >
+                <Heart
+                    class="size-4"
+                    :class="albumFavorito && 'fill-current'"
+                />
+                Favorito
+            </Button>
+
             <Button
                 variant="outline"
                 size="sm"

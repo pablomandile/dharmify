@@ -8,8 +8,15 @@ import { useOffline } from '@/composables/useOffline';
 import { useReproductor } from '@/composables/useReproductor';
 import type { FichaDePista } from '@/types/biblioteca';
 
-const props = defineProps<{
+type Grupo = {
+    serieId: number;
+    serie: string;
+    portada: string | null;
     pistas: FichaDePista[];
+};
+
+const props = defineProps<{
+    grupos: Grupo[];
 }>();
 
 defineOptions({
@@ -23,11 +30,14 @@ const { cola, reproducir } = useReproductor();
 
 onMounted(revisar);
 
-const duracionTotal = computed(() =>
-    props.pistas.every((p) => p.duracion_seg)
-        ? props.pistas.reduce((suma, p) => suma + (p.duracion_seg ?? 0), 0)
-        : null,
-);
+const pistas = computed(() => props.grupos.flatMap((g) => g.pistas));
+
+const sumar = (lista: FichaDePista[]) =>
+    lista.every((p) => p.duracion_seg)
+        ? lista.reduce((suma, p) => suma + (p.duracion_seg ?? 0), 0)
+        : null;
+
+const duracionTotal = computed(() => sumar(pistas.value));
 
 const enHoras = (segundos: number | null) => {
     if (!segundos) {
@@ -40,12 +50,12 @@ const enHoras = (segundos: number | null) => {
     return h ? `${h} h ${m} min` : `${m} min`;
 };
 
-const escucharTodo = () => {
-    if (!props.pistas.length) {
+const escuchar = (lista: FichaDePista[]) => {
+    if (!lista.length) {
         return;
     }
 
-    cola.value = props.pistas.map((p) => ({
+    cola.value = lista.map((p) => ({
         id: p.id,
         titulo: p.titulo,
         serie: p.serie,
@@ -69,10 +79,11 @@ const escucharTodo = () => {
                     <template v-if="pistas.length">
                         {{ pistas.length }}
                         {{ pistas.length === 1 ? 'enseñanza' : 'enseñanzas' }}
+                        en {{ grupos.length }}
+                        {{ grupos.length === 1 ? 'álbum' : 'álbumes' }}
                         <template v-if="enHoras(duracionTotal)">
                             · {{ enHoras(duracionTotal) }}
                         </template>
-                        · las últimas marcadas primero
                     </template>
                     <template v-else>
                         Lo que marques con el corazón aparece acá.
@@ -80,7 +91,7 @@ const escucharTodo = () => {
                 </p>
             </div>
 
-            <Button v-if="pistas.length" @click="escucharTodo">
+            <Button v-if="pistas.length" @click="escuchar(pistas)">
                 <Play class="size-4" />
                 Escuchar todo
             </Button>
@@ -95,7 +106,8 @@ const escucharTodo = () => {
                 Todavía no marcaste ninguna enseñanza.
             </p>
             <p class="mt-1 text-sm text-muted-foreground">
-                El corazón está al costado de cada audio, dentro de una serie.
+                El corazón está al costado de cada audio, y arriba de cada álbum
+                para marcarlo entero.
             </p>
             <Button as-child variant="outline" size="sm" class="mt-4">
                 <Link href="/biblioteca">Ir a la biblioteca</Link>
@@ -103,17 +115,65 @@ const escucharTodo = () => {
         </div>
 
         <!--
-            Con la serie a la vista: acá las enseñanzas vienen de retiros
-            distintos, y "Sesión 3" sin más no le dice nada a nadie.
+            Un bloque por álbum, el marcado más recientemente arriba. Adentro,
+            las pistas en el orden del álbum, que es como se escuchan.
         -->
-        <div v-else class="divide-y overflow-hidden rounded-xl border">
-            <FilaDePista
-                v-for="pista in pistas"
-                :key="pista.id"
-                :pista="pista"
-                :cola="pistas"
-                mostrar-serie
-            />
+        <div v-else class="space-y-4">
+            <section
+                v-for="grupo in grupos"
+                :key="grupo.serieId"
+                class="overflow-hidden rounded-xl border"
+            >
+                <div class="flex items-center gap-3 border-b bg-muted/30 p-3">
+                    <div
+                        class="size-12 shrink-0 overflow-hidden rounded-lg bg-linear-to-br from-primary/30 to-transparent"
+                    >
+                        <img
+                            v-if="grupo.portada"
+                            :src="grupo.portada"
+                            alt=""
+                            class="size-full object-cover"
+                            onerror="this.style.display = 'none'"
+                        />
+                    </div>
+
+                    <div class="min-w-0 flex-1">
+                        <Link
+                            :href="`/series/${grupo.serieId}`"
+                            class="font-medium hover:text-primary"
+                        >
+                            {{ grupo.serie }}
+                        </Link>
+
+                        <p class="text-xs text-muted-foreground">
+                            {{ grupo.pistas.length }}
+                            {{ grupo.pistas.length === 1 ? 'audio' : 'audios' }}
+                            <template v-if="enHoras(sumar(grupo.pistas))">
+                                · {{ enHoras(sumar(grupo.pistas)) }}
+                            </template>
+                        </p>
+                    </div>
+
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        :aria-label="`Escuchar ${grupo.serie}`"
+                        @click="escuchar(grupo.pistas)"
+                    >
+                        <Play class="size-4" />
+                        <span class="hidden sm:inline">Escuchar</span>
+                    </Button>
+                </div>
+
+                <div class="divide-y">
+                    <FilaDePista
+                        v-for="pista in grupo.pistas"
+                        :key="pista.id"
+                        :pista="pista"
+                        :cola="grupo.pistas"
+                    />
+                </div>
+            </section>
         </div>
     </div>
 </template>

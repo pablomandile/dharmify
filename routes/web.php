@@ -162,6 +162,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
      */
     Route::get('favoritos', [FavoritoController::class, 'index'])->name('favoritos');
     Route::post('favoritos/{pista}', [FavoritoController::class, 'alternar'])->name('favoritos.alternar');
+    Route::post('series/{serie}/favoritos', [FavoritoController::class, 'alternarSerie'])->name('series.favoritos.alternar');
 
     Route::get('listas', [ListaController::class, 'index'])->name('listas');
     Route::post('listas', [ListaController::class, 'store'])->name('listas.store');

@@ -101,7 +101,78 @@ class FavoritosYListasTest extends TestCase
         $this->actingAs($admin)
             ->get('/favoritos')
             ->assertOk()
-            ->assertInertia(fn ($p) => $p->component('Favoritos')->has('pistas', 1));
+            ->assertInertia(fn ($p) => $p->component('Favoritos')
+                ->has('grupos', 1)
+                ->has('grupos.0.pistas', 1)
+                ->where('grupos.0.serie', Pista::firstOrFail()->serie->titulo));
+    }
+
+    public function test_favoritos_agrupa_por_album_y_ordena_las_pistas_como_el_album(): void
+    {
+        $this->sembrar();
+        $admin = $this->admin();
+        [$primera, $segunda, $tercera] = Pista::orderBy('orden')->get()->all();
+
+        // Marcadas al revés: la tercera primero.
+        $admin->favoritos()->attach($tercera->id, ['created_at' => now()->subMinutes(2)]);
+        $admin->favoritos()->attach($primera->id, ['created_at' => now()->subMinute()]);
+
+        $this->actingAs($admin)
+            ->get('/favoritos')
+            ->assertInertia(fn ($p) => $p
+                ->has('grupos', 1)
+                ->where('grupos.0.pistas.0.id', $primera->id)
+                ->where('grupos.0.pistas.1.id', $tercera->id));
+    }
+
+    public function test_marcar_el_album_entero(): void
+    {
+        $this->sembrar();
+        $serie = Pista::firstOrFail()->serie;
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post("/series/{$serie->id}/favoritos")->assertRedirect();
+
+        $this->assertSame(3, $admin->favoritos()->count());
+    }
+
+    public function test_si_faltaba_alguna_completa_el_album_sin_tocar_la_fecha_de_las_que_estaban(): void
+    {
+        $this->sembrar();
+        $pista = Pista::orderBy('orden')->firstOrFail();
+        $admin = $this->admin();
+        $antes = now()->subDay()->startOfSecond();
+        $admin->favoritos()->attach($pista->id, ['created_at' => $antes]);
+
+        $this->actingAs($admin)->post("/series/{$pista->serie_id}/favoritos");
+
+        $this->assertSame(3, $admin->favoritos()->count());
+        $this->assertEquals(
+            $antes,
+            $admin->favoritos()->where('pistas.id', $pista->id)->first()->pivot->created_at,
+        );
+    }
+
+    public function test_si_estaban_todas_desmarca_el_album(): void
+    {
+        $this->sembrar();
+        $serie = Pista::firstOrFail()->serie;
+        $admin = $this->admin();
+        $admin->favoritos()->attach($serie->pistas()->pluck('id'));
+
+        $this->actingAs($admin)->post("/series/{$serie->id}/favoritos");
+
+        $this->assertSame(0, $admin->favoritos()->count());
+    }
+
+    public function test_no_se_puede_marcar_un_album_de_una_fuente_que_no_se_ve(): void
+    {
+        $this->sembrar(Fuente::VISIBILIDAD_PRIVADA);
+        $serie = Pista::firstOrFail()->serie;
+        $invitado = User::factory()->create(['rol' => User::ROL_INVITADO]);
+
+        $this->actingAs($invitado)->post("/series/{$serie->id}/favoritos")->assertNotFound();
+        $this->assertSame(0, $invitado->favoritos()->count());
     }
 
     public function test_crear_una_lista_y_agregarle_una_ensenanza_de_una(): void
