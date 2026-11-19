@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeft, Download, Play } from '@lucide/vue';
+import { ref } from 'vue';
+import BuscadorDeTexto from '@/components/BuscadorDeTexto.vue';
 import TextoDeTranscripcion from '@/components/TextoDeTranscripcion.vue';
 import { Button } from '@/components/ui/button';
 import type { FichaDeTranscripcion } from '@/composables/useTranscripcion';
@@ -22,7 +24,7 @@ defineOptions({
  */
 const serie = `/series/${props.transcripcion.serieId}`;
 
-const { reabrirAlVolver } = useTranscripcion();
+const { reabrirAlVolver, buscar: buscarEnElPanel } = useTranscripcion();
 
 /*
  * Volver es volver: a la pantalla de antes, con el panel abierto como estaba.
@@ -34,6 +36,14 @@ const vieneDelPanel =
     reabrirAlVolver.value?.pista === props.transcripcion.pista;
 
 const volver = () => window.history.back();
+
+/*
+ * Si se venía buscando algo en el panel, la búsqueda sigue acá: se agrandó la
+ * pantalla para leer mejor, no para empezar de nuevo.
+ */
+const buscar = ref(vieneDelPanel ? buscarEnElPanel.value : '');
+const coincidenciaActual = ref(0);
+const coincidencias = ref(0);
 </script>
 
 <template>
@@ -103,10 +113,22 @@ const volver = () => window.history.back();
                 viene a leer en serio, y una línea de 120 caracteres cansa a los
                 cinco minutos.
             -->
+            <!-- Pegado arriba: el texto es largo y se busca mientras se baja. -->
+            <div class="sticky top-0 z-10 -mx-1 bg-background px-1 py-2">
+                <BuscadorDeTexto
+                    v-model="buscar"
+                    v-model:actual="coincidenciaActual"
+                    :total="coincidencias"
+                />
+            </div>
+
             <article class="border-t pt-6 text-base">
                 <TextoDeTranscripcion
                     :texto="transcripcion.texto"
                     :marcas="transcripcion.marcas"
+                    :buscar="buscar"
+                    :actual="coincidenciaActual"
+                    @coincidencias="coincidencias = $event"
                 />
             </article>
         </div>

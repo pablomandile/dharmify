@@ -56,8 +56,17 @@ const urlFicha = (id: number) => `/pistas/${id}/transcripcion.json`;
 /** Cuál está abierta, para poder recargarla después de subir una nueva. */
 const pistaAbierta = ref<number | null>(null);
 
-const abrir = async (id: number, tituloDeLaPista: string) => {
+/**
+ * Lo que se está buscando dentro del texto.
+ *
+ * Vive acá y no en el panel para que la búsqueda del álbum pueda abrir una
+ * transcripción con la palabra ya resaltada.
+ */
+const buscar = ref('');
+
+const abrir = async (id: number, tituloDeLaPista: string, termino = '') => {
     titulo.value = tituloDeLaPista;
+    buscar.value = termino;
     abierto.value = true;
     error.value = null;
     pistaAbierta.value = id;
@@ -173,6 +182,7 @@ export function useTranscripcion() {
         sinTranscripcion,
         pistaAbierta,
         titulo,
+        buscar,
         abrir,
         recargar,
         cerrar,

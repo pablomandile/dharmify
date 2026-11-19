@@ -7,15 +7,19 @@ import {
     ImageUp,
     Loader2,
     Pencil,
+    Search,
     Smartphone,
+    X,
 } from '@lucide/vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import CaratulaAmpliada from '@/components/CaratulaAmpliada.vue';
 import FilaDePista from '@/components/FilaDePista.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useOffline } from '@/composables/useOffline';
+import { useTranscripcion } from '@/composables/useTranscripcion';
+import { MINIMO, partir, terminoValido } from '@/lib/buscarEnTexto';
 import type { FichaDePista } from '@/types/biblioteca';
 
 const props = defineProps<{
@@ -42,6 +46,113 @@ defineOptions({
 const { revisar, guardadas, guardar, borrar } = useOffline();
 
 const caratulaAbierta = ref(false);
+
+/*
+ * Buscar en las transcripciones del álbum.
+ *
+ * "¿En qué charla habló de los cuatro inconmensurables?" Con esto la lista se
+ * reduce a las que lo mencionan, cada una con los pedazos donde aparece, y
+ * tocar un pedazo abre el panel con la palabra ya resaltada.
+ *
+ * Busca en el servidor: los textos no viajan con la lista (pesan decenas de KB
+ * cada uno). Sin conexión el campo se apaga en vez de fallar.
+ */
+type Resultado = { pista: number; coincidencias: number; fragmentos: string[] };
+
+const { abrir: abrirTranscripcion } = useTranscripcion();
+
+const hayTranscripciones = computed(() =>
+    props.pistas.some((p) => p.transcripcion),
+);
+
+const textoBuscado = ref('');
+const resultados = ref<Map<number, Resultado> | null>(null);
+const buscandoEnTextos = ref(false);
+const errorDeBusqueda = ref<string | null>(null);
+
+const enLinea = ref(true);
+const mirarLaRed = () => (enLinea.value = navigator.onLine);
+
+onMounted(() => {
+    mirarLaRed();
+    window.addEventListener('online', mirarLaRed);
+    window.addEventListener('offline', mirarLaRed);
+});
+
+onUnmounted(() => {
+    window.removeEventListener('online', mirarLaRed);
+    window.removeEventListener('offline', mirarLaRed);
+});
+
+let temporizador: ReturnType<typeof setTimeout>;
+let pedido: AbortController | null = null;
+
+const buscarEnTextos = async (termino: string) => {
+    pedido?.abort();
+    pedido = new AbortController();
+
+    buscandoEnTextos.value = true;
+    errorDeBusqueda.value = null;
+
+    try {
+        const res = await fetch(
+            `/api/series/${props.serie.id}/buscar-en-textos?q=${encodeURIComponent(termino)}`,
+            {
+                headers: { Accept: 'application/json' },
+                signal: pedido.signal,
+            },
+        );
+
+        if (!res.ok) {
+            throw new Error('no se pudo');
+        }
+
+        const datos = (await res.json()) as { resultados: Resultado[] };
+        resultados.value = new Map(datos.resultados.map((r) => [r.pista, r]));
+        buscandoEnTextos.value = false;
+    } catch (e) {
+        // Uno nuevo reemplazó a éste: no es un error, y el nuevo sigue cargando.
+        if ((e as Error).name === 'AbortError') {
+            return;
+        }
+
+        resultados.value = null;
+        errorDeBusqueda.value = 'No se pudo buscar. Probá de nuevo.';
+        buscandoEnTextos.value = false;
+    }
+};
+
+// Se espera a que deje de tipear, como el buscador de la biblioteca.
+watch(textoBuscado, (valor) => {
+    clearTimeout(temporizador);
+
+    if (valor.trim().length < MINIMO) {
+        pedido?.abort();
+        resultados.value = null;
+        buscandoEnTextos.value = false;
+        errorDeBusqueda.value = null;
+
+        return;
+    }
+
+    temporizador = setTimeout(() => buscarEnTextos(valor.trim()), 350);
+});
+
+/** Con búsqueda, sólo las pistas donde aparece; sin búsqueda, todas. */
+const pistasVisibles = computed(() =>
+    props.pistas
+        .map((pista, i) => ({ pista, numero: i + 1 }))
+        .filter(
+            ({ pista }) =>
+                resultados.value === null || resultados.value.has(pista.id),
+        ),
+);
+
+const resaltar = (fragmento: string) =>
+    partir(fragmento, terminoValido(textoBuscado.value)).trozos;
+
+const leerDonde = (pista: FichaDePista) =>
+    abrirTranscripcion(pista.id, pista.titulo, textoBuscado.value.trim());
 
 onMounted(revisar);
 
@@ -456,14 +567,110 @@ const subirPortada = (evento: Event) => {
             </Button>
         </div>
 
-        <div class="divide-y overflow-hidden rounded-xl border">
-            <FilaDePista
-                v-for="(pista, i) in pistas"
-                :key="pista.id"
-                :pista="pista"
-                :cola="pistas"
-                :indice="i + 1"
-            />
+        <div v-if="hayTranscripciones" class="space-y-2">
+            <div
+                class="flex items-center gap-1 rounded-md border bg-background pr-1 shadow-xs focus-within:ring-[3px] focus-within:ring-ring/50"
+                :class="!enLinea && 'opacity-60'"
+            >
+                <Loader2
+                    v-if="buscandoEnTextos"
+                    class="ml-2.5 size-4 shrink-0 animate-spin text-muted-foreground"
+                />
+                <Search
+                    v-else
+                    class="ml-2.5 size-4 shrink-0 text-muted-foreground"
+                />
+                <input
+                    v-model="textoBuscado"
+                    type="search"
+                    enterkeyhint="search"
+                    class="h-9 min-w-0 flex-1 bg-transparent px-1 text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
+                    :placeholder="
+                        enLinea
+                            ? 'Buscar en las transcripciones del álbum…'
+                            : 'Sin conexión: la búsqueda necesita internet'
+                    "
+                    aria-label="Buscar en las transcripciones del álbum"
+                    :disabled="!enLinea"
+                />
+                <button
+                    v-if="textoBuscado"
+                    type="button"
+                    class="rounded p-1.5 hover:bg-accent"
+                    aria-label="Borrar la búsqueda"
+                    @click="textoBuscado = ''"
+                >
+                    <X class="size-4" />
+                </button>
+            </div>
+
+            <p v-if="errorDeBusqueda" class="text-sm text-destructive">
+                {{ errorDeBusqueda }}
+            </p>
+            <p
+                v-else-if="resultados !== null"
+                class="text-sm text-muted-foreground"
+                aria-live="polite"
+            >
+                <template v-if="resultados.size">
+                    Aparece en {{ resultados.size }} de {{ pistas.length }}
+                    {{ pistas.length === 1 ? 'audio' : 'audios' }}. Tocá un
+                    fragmento para leerlo en el texto.
+                </template>
+                <template v-else>
+                    No aparece en ninguna transcripción de este álbum.
+                </template>
+            </p>
+        </div>
+
+        <div
+            v-if="pistasVisibles.length"
+            class="divide-y overflow-hidden rounded-xl border"
+        >
+            <div v-for="{ pista, numero } in pistasVisibles" :key="pista.id">
+                <FilaDePista :pista="pista" :cola="pistas" :indice="numero" />
+
+                <!--
+                    Los pedazos donde aparece. Cada uno abre el panel con la
+                    palabra resaltada y parado en la primera.
+                -->
+                <div
+                    v-if="resultados?.get(pista.id)"
+                    class="space-y-1.5 px-3 pb-3 sm:pl-14"
+                >
+                    <button
+                        v-for="(fragmento, j) in resultados.get(pista.id)
+                            ?.fragmentos"
+                        :key="j"
+                        type="button"
+                        class="block w-full rounded-md bg-muted/50 px-3 py-2 text-left text-sm leading-relaxed text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        @click="leerDonde(pista)"
+                    >
+                        <template
+                            v-for="(trozo, k) in resaltar(fragmento)"
+                            :key="k"
+                        >
+                            <mark
+                                v-if="trozo.n !== null"
+                                class="rounded-sm bg-yellow-200 text-inherit dark:bg-yellow-500/40"
+                                >{{ trozo.texto }}</mark
+                            >
+                            <template v-else>{{ trozo.texto }}</template>
+                        </template>
+                    </button>
+
+                    <p
+                        v-if="
+                            (resultados.get(pista.id)?.coincidencias ?? 0) >
+                            (resultados.get(pista.id)?.fragmentos.length ?? 0)
+                        "
+                        class="text-xs text-muted-foreground"
+                    >
+                        {{ resultados.get(pista.id)?.coincidencias }}
+                        veces en total
+                    </p>
+                </div>
+            </div>
         </div>
     </div>
 </template>

@@ -2,6 +2,7 @@
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Check, Download, FileUp, Maximize2, Pencil, X } from '@lucide/vue';
 import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
+import BuscadorDeTexto from '@/components/BuscadorDeTexto.vue';
 import TextoDeTranscripcion from '@/components/TextoDeTranscripcion.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,6 +31,7 @@ const {
     sinTranscripcion,
     pistaAbierta,
     titulo,
+    buscar,
     recargar,
     cerrar,
     irAPantallaCompleta,
@@ -108,6 +110,10 @@ const puedeEditar = computed(
 
 const editando = ref(false);
 const guardando = ref(false);
+
+/** La coincidencia en la que se está parado y cuántas hay. */
+const coincidenciaActual = ref(0);
+const coincidencias = ref(0);
 
 /*
  * El borrador es una copia: mientras se corrige, lo que se ve en pantalla no es
@@ -281,6 +287,14 @@ onUnmounted(
                         Reemplazar
                     </Button>
                 </div>
+
+                <BuscadorDeTexto
+                    v-if="ficha?.texto && !editando"
+                    v-model="buscar"
+                    v-model:actual="coincidenciaActual"
+                    :total="coincidencias"
+                    class="mt-2"
+                />
             </SheetHeader>
 
             <!--
@@ -369,6 +383,9 @@ onUnmounted(
                         v-if="ficha.texto"
                         :texto="ficha.texto"
                         :marcas="ficha.marcas"
+                        :buscar="buscar"
+                        :actual="coincidenciaActual"
+                        @coincidencias="coincidencias = $event"
                     />
 
                     <!--

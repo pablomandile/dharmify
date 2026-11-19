@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\InvitacionPorLinkController;
 use App\Http\Controllers\BibliotecaController;
+use App\Http\Controllers\BusquedaEnTextosController;
 use App\Http\Controllers\FavoritoController;
 use App\Http\Controllers\InicioController;
 use App\Http\Controllers\ListaController;
@@ -145,6 +146,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
      */
     Route::get('api/pistas/{pista}/estado', [PistaController::class, 'estado'])->name('pistas.estado');
     Route::get('api/pistas/metadatos', [PistaController::class, 'metadatos'])->name('pistas.metadatos');
+
+    // Buscar en las transcripciones de un álbum. Bajo /api para que el
+    // service worker no guarde cada búsqueda.
+    Route::get('api/series/{serie}/buscar-en-textos', BusquedaEnTextosController::class)
+        ->middleware('throttle:60,1')
+        ->name('series.buscar-en-textos');
 
     /*
      * Lo que está guardado en ESTE dispositivo. La pantalla no recibe datos del
