@@ -2,11 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\TamanioTexto;
 use App\Models\Fuente;
 use App\Models\Lista;
 use App\Models\Serie;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\View;
 use Inertia\Middleware;
 use Inertia\Support\Header;
 use Symfony\Component\HttpFoundation\Response;
@@ -93,6 +95,10 @@ class HandleInertiaRequests extends Middleware
             'estado' => $request->session()->get('estado'),
             'error' => $request->session()->get('error'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+
+            // Lo resuelve HandleTamanioTexto, que corre antes que este.
+            'tamanioTexto' => fn () => View::shared('tamanioTexto', TamanioTexto::porDefecto())->value,
+            'tamaniosTexto' => fn () => TamanioTexto::opciones(),
 
             /*
              * Las carpetas para el desplegable del menú.

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\TamanioTexto;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
@@ -29,6 +30,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $two_factor_recovery_codes
  * @property CarbonImmutable|null $two_factor_confirmed_at
  * @property string|null $remember_token
+ * @property TamanioTexto $tamanio_texto
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -38,6 +40,16 @@ class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /**
+     * Sin esto, un usuario recién creado tiene el tamaño en null hasta que se
+     * lo vuelve a leer de la base, y el middleware espera un enum.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'tamanio_texto' => TamanioTexto::PORDEFECTO,
+    ];
 
     /**
      * Get the attributes that should be cast.
@@ -50,6 +62,7 @@ class User extends Authenticatable implements PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'tamanio_texto' => TamanioTexto::class,
         ];
     }
 

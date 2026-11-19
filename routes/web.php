@@ -7,6 +7,7 @@ use App\Http\Controllers\FavoritoController;
 use App\Http\Controllers\InicioController;
 use App\Http\Controllers\ListaController;
 use App\Http\Controllers\PistaController;
+use App\Http\Controllers\Settings\TamanioTextoController;
 use App\Http\Controllers\TranscripcionController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +24,13 @@ Route::get('/', InicioController::class)->name('home');
  * es exactamente el caso en el que aparece.
  */
 Route::view('sin-conexion', 'offline')->name('offline');
+
+/*
+ * El tamaño de letra. Fuera del grupo con sesión a propósito: quien no llega a
+ * leer la pantalla de ingreso es quien más necesita agrandarla. Sin sesión se
+ * guarda sólo en la cookie.
+ */
+Route::put('tamanio-texto', [TamanioTextoController::class, 'update'])->name('tamanio-texto.update');
 
 /*
  * Ingreso con Google. Van en inglés y bajo /auth como el resto de las rutas de

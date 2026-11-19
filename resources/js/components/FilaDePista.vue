@@ -306,7 +306,7 @@ const crearYAgregar = () => {
             primero, y la pastilla pasa a "En el server" sin recargar la página.
         -->
         <span
-            class="hidden shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] sm:inline-flex"
+            class="hidden shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[0.6875rem] sm:inline-flex"
             :class="
                 estaEnServer()
                     ? 'border-primary/40 text-primary'

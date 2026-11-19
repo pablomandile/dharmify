@@ -79,6 +79,28 @@
     }
 }
 
+/*
+  Tamaño de letra elegido en Configuración. Lo escribe el servidor en
+  <html data-texto="…">. Siempre en porcentaje, nunca en px: un px pisaría el
+  tamaño que la persona ya puso en su navegador. El default también en :root,
+  para las vistas sueltas que no llevan el atributo (la de sin conexión).
+*/
+:root {
+    font-size: 100%;
+}
+
+html[data-texto='pequeno'] {
+    font-size: 87.5%;
+}
+
+html[data-texto='normal'] {
+    font-size: 100%;
+}
+
+html[data-texto='grande'] {
+    font-size: 112.5%;
+}
+
 @layer utilities {
     body,
     html {
