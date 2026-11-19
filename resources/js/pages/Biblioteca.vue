@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Search, X } from '@lucide/vue';
+import { LayoutGrid, List, Search, X } from '@lucide/vue';
 import { ref, watch } from 'vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -49,6 +49,40 @@ defineOptions({
 });
 
 const buscar = ref(props.filtros.buscar ?? '');
+
+/*
+ * Cuadrícula o lista.
+ *
+ * La cuadrícula luce las carátulas; la lista entra el doble en pantalla y deja
+ * leer los títulos largos enteros, que es lo que sirve cuando se sabe qué se
+ * busca. Se recuerda en este dispositivo: en el teléfono uno puede preferir la
+ * lista y en la computadora la cuadrícula. Envuelto en try/catch porque el
+ * almacenamiento puede no estar (ventana privada) y la página tiene que andar
+ * igual.
+ */
+type Vista = 'cuadricula' | 'lista';
+
+const CLAVE_VISTA = 'dharmify.vista';
+
+const leerVista = (): Vista => {
+    try {
+        return localStorage.getItem(CLAVE_VISTA) === 'lista'
+            ? 'lista'
+            : 'cuadricula';
+    } catch {
+        return 'cuadricula';
+    }
+};
+
+const vista = ref<Vista>(leerVista());
+
+watch(vista, (valor) => {
+    try {
+        localStorage.setItem(CLAVE_VISTA, valor);
+    } catch {
+        // Sin almacenamiento, la elección dura hasta recargar. Alcanza.
+    }
+});
 
 /*
  * Se espera a que deje de tipear antes de pedir. Sin esto, cada tecla dispara
@@ -218,6 +252,43 @@ const etiquetaTipo: Record<string, string> = {
                     <X class="size-4" />
                     Limpiar
                 </Button>
+
+                <div
+                    class="ml-auto flex shrink-0 rounded-md border p-0.5"
+                    role="group"
+                    aria-label="Cómo mostrar la biblioteca"
+                >
+                    <button
+                        type="button"
+                        class="rounded p-1.5 transition-colors"
+                        :class="
+                            vista === 'cuadricula'
+                                ? 'bg-accent text-foreground'
+                                : 'text-muted-foreground hover:text-foreground'
+                        "
+                        :aria-pressed="vista === 'cuadricula'"
+                        aria-label="Ver en cuadrícula"
+                        title="Cuadrícula"
+                        @click="vista = 'cuadricula'"
+                    >
+                        <LayoutGrid class="size-4" />
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded p-1.5 transition-colors"
+                        :class="
+                            vista === 'lista'
+                                ? 'bg-accent text-foreground'
+                                : 'text-muted-foreground hover:text-foreground'
+                        "
+                        :aria-pressed="vista === 'lista'"
+                        aria-label="Ver en lista"
+                        title="Lista"
+                        @click="vista = 'lista'"
+                    >
+                        <List class="size-4" />
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -253,6 +324,71 @@ const etiquetaTipo: Record<string, string> = {
             a ser cuadrada: el recorte 16/10 le comía la mitad de arriba y de
             abajo a las genéricas, que son cuadradas y llevan el título adentro.
         -->
+        <!--
+            La lista: una fila por serie, con la carátula chica. El título puede
+            bajar de línea en vez de cortarse: en la lista se viene a leerlo.
+        -->
+        <div
+            v-else-if="vista === 'lista'"
+            class="divide-y overflow-hidden rounded-xl border"
+        >
+            <Link
+                v-for="serie in series.data"
+                :key="serie.id"
+                :href="`/series/${serie.id}`"
+                class="group flex items-center gap-3 p-3 transition-colors hover:bg-accent/30"
+            >
+                <div
+                    class="size-12 shrink-0 overflow-hidden rounded-lg bg-linear-to-br from-primary/30 via-primary/10 to-transparent"
+                >
+                    <img
+                        v-if="serie.portada"
+                        :src="serie.portada"
+                        alt=""
+                        loading="lazy"
+                        class="size-full object-cover"
+                        onerror="this.style.display = 'none'"
+                    />
+                </div>
+
+                <div class="min-w-0 flex-1">
+                    <h2
+                        class="font-medium break-words group-hover:text-primary"
+                    >
+                        {{ serie.titulo }}
+                    </h2>
+                    <p
+                        class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
+                    >
+                        <span v-if="serie.maestros.length">
+                            {{
+                                serie.maestros.map((m) => m.nombre).join(' · ')
+                            }}
+                        </span>
+                        <span
+                            >{{ serie.pistas }}
+                            {{ serie.pistas === 1 ? 'audio' : 'audios' }}</span
+                        >
+                        <span v-if="duracion(serie.segundos)">
+                            {{ duracion(serie.segundos) }}
+                        </span>
+                    </p>
+                </div>
+
+                <div class="hidden shrink-0 items-center gap-2 sm:flex">
+                    <Badge v-if="serie.tipo" variant="outline">
+                        {{ etiquetaTipo[serie.tipo] ?? serie.tipo }}
+                    </Badge>
+                    <Badge v-if="serie.idioma === 'en'" variant="outline">
+                        Inglés
+                    </Badge>
+                    <Badge v-if="serie.anio" variant="secondary">
+                        {{ serie.anio }}
+                    </Badge>
+                </div>
+            </Link>
+        </div>
+
         <div
             v-else
             class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
