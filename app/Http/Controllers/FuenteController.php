@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Importacion\CompletarPortadas;
 use App\Importacion\EscanearFuente;
 use App\Importacion\RutaDeRclone;
 use App\Models\Fuente;
@@ -40,6 +41,8 @@ class FuenteController extends Controller
                     'pistas' => $f->series()->withCount('pistas')->get()->sum('pistas_count'),
                     'revisada_en' => $f->revisada_en?->diffForHumans(),
                 ]),
+            // Series que todavía no tienen carátula: la pantalla ofrece completarlas.
+            'portadasPendientes' => CompletarPortadas::pendientes()->count(),
         ]);
     }
 

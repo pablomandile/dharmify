@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CompletarPortadasController;
 use App\Http\Controllers\FuenteController;
 use App\Http\Controllers\InvitacionController;
 use App\Http\Controllers\RefrescarBibliotecaController;
@@ -46,6 +47,12 @@ Route::middleware(['auth', 'verified', 'admin'])->group(function () {
     Route::post('biblioteca/refrescar', RefrescarBibliotecaController::class)
         ->middleware('throttle:6,5')
         ->name('biblioteca.refrescar');
+
+    // Las carátulas de lo que trajo el refresco, de a tandas: la pantalla
+    // las pide una tras otra hasta que no falta ninguna.
+    Route::post('biblioteca/portadas', CompletarPortadasController::class)
+        ->middleware('throttle:30,1')
+        ->name('biblioteca.portadas');
 
     // Con quién se comparte la biblioteca. Invitar es compartirla; revocar es
     // dejar de compartirla, sin tocarle la cuenta a nadie.

@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { FolderPlus, FolderSearch, RefreshCw, Trash2, Wifi } from '@lucide/vue';
+import {
+    FolderPlus,
+    FolderSearch,
+    ImageOff,
+    RefreshCw,
+    Trash2,
+    Wifi,
+} from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import ExploradorDeCarpetas from '@/components/ExploradorDeCarpetas.vue';
 import Heading from '@/components/Heading.vue';
@@ -25,6 +32,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { useCompletarPortadas } from '@/composables/useCompletarPortadas';
 
 type Fuente = {
     id: number;
@@ -38,9 +46,27 @@ type Fuente = {
     revisada_en: string | null;
 };
 
-defineProps<{ fuentes: Fuente[] }>();
+const props = defineProps<{
+    fuentes: Fuente[];
+    portadasPendientes: number;
+}>();
 
 const page = usePage();
+
+/*
+ * Las carátulas no salen del refresco: después de escanear, la pantalla las
+ * pide en tandas hasta terminar. Si quedaron pendientes —se salió a la mitad,
+ * o una fuente se agregó antes de que esto existiera— se ofrece seguir.
+ */
+const portadas = useCompletarPortadas(() => props.portadasPendientes);
+const {
+    trabajando: completandoPortadas,
+    hechas: portadasHechas,
+    total: portadasTotal,
+    conImagen: portadasConImagen,
+    dibujadas: portadasDibujadas,
+    error: errorPortadas,
+} = portadas;
 const estado = computed(() => page.props.estado as string | null);
 const error = computed(() => page.props.error as string | null);
 
@@ -95,6 +121,11 @@ const refrescar = () => {
         {},
         {
             preserveScroll: true,
+            onSuccess: () => {
+                if (props.portadasPendientes > 0) {
+                    void portadas.iniciar();
+                }
+            },
             onFinish: () => (refrescando.value = false),
         },
     );
@@ -151,6 +182,70 @@ const eliminar = (fuente: Fuente) => {
         >
             {{ error }}
         </div>
+
+        <section
+            v-if="
+                completandoPortadas || errorPortadas || portadasPendientes > 0
+            "
+            class="space-y-3 rounded-md border px-4 py-3 text-sm"
+            aria-live="polite"
+        >
+            <template v-if="completandoPortadas">
+                <div class="flex items-center gap-2 font-medium">
+                    <Spinner />
+                    Buscando carátulas: {{ portadasHechas }} de
+                    {{ portadasTotal }}
+                </div>
+                <div
+                    class="h-1.5 overflow-hidden rounded-full bg-muted"
+                    role="progressbar"
+                    :aria-valuenow="portadasHechas"
+                    :aria-valuemax="portadasTotal"
+                >
+                    <div
+                        class="h-full bg-primary transition-[width]"
+                        :style="{
+                            width: `${portadasTotal ? (portadasHechas / portadasTotal) * 100 : 0}%`,
+                        }"
+                    />
+                </div>
+                <p class="text-muted-foreground">
+                    {{ portadasConImagen }} encontradas en OneDrive ·
+                    {{ portadasDibujadas }} dibujadas. Cada serie lleva unos
+                    segundos; si salís de esta pantalla se pausa y sigue la
+                    próxima vez.
+                </p>
+            </template>
+
+            <template v-else>
+                <p v-if="errorPortadas" class="text-destructive">
+                    {{ errorPortadas }}
+                </p>
+                <div
+                    v-if="portadasPendientes > 0"
+                    class="flex flex-wrap items-center justify-between gap-3"
+                >
+                    <p class="flex items-center gap-2">
+                        <ImageOff
+                            class="size-4 shrink-0 text-muted-foreground"
+                        />
+                        {{ portadasPendientes }}
+                        {{
+                            portadasPendientes === 1
+                                ? 'serie todavía no tiene carátula.'
+                                : 'series todavía no tienen carátula.'
+                        }}
+                    </p>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        @click="portadas.iniciar()"
+                    >
+                        Completar carátulas
+                    </Button>
+                </div>
+            </template>
+        </section>
 
         <div
             v-if="!fuentes.length"
