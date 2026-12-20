@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { FolderPlus, RefreshCw, Trash2, Wifi } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { FolderPlus, FolderSearch, RefreshCw, Trash2, Wifi } from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
+import ExploradorDeCarpetas from '@/components/ExploradorDeCarpetas.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
@@ -52,6 +53,26 @@ const form = useForm({
     ruta: '',
     visibilidad: 'privada' as 'privada' | 'publica',
     activa: true,
+});
+
+/** El explorador de carpetas, adentro del diálogo, en vez de escribir la ruta. */
+const explorando = ref(false);
+
+const usarCarpeta = (carpeta: { ruta: string; nombre: string }) => {
+    form.ruta = carpeta.ruta;
+
+    if (!form.nombre.trim()) {
+        form.nombre = carpeta.nombre;
+    }
+
+    explorando.value = false;
+};
+
+// Al cerrar el diálogo, que la próxima vez abra con el campo, no navegando.
+watch(abierto, (si) => {
+    if (!si) {
+        explorando.value = false;
+    }
 });
 
 const agregar = () => {
@@ -209,7 +230,9 @@ const eliminar = (fuente: Fuente) => {
                 Agregar fuente
             </Button>
 
-            <DialogContent class="sm:max-w-lg">
+            <DialogContent
+                class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
+            >
                 <DialogHeader>
                     <DialogTitle>Agregar fuente</DialogTitle>
                     <DialogDescription>
@@ -248,17 +271,37 @@ const eliminar = (fuente: Fuente) => {
                     </div>
 
                     <div class="grid gap-2">
-                        <Label for="ruta">Ruta</Label>
-                        <Input
-                            id="ruta"
-                            v-model="form.ruta"
-                            class="font-mono text-xs"
-                            :placeholder="
-                                form.tipo === 'local'
-                                    ? 'C:/Users/vos/OneDrive/Budismo Kadampa/Dharma/Enseñanzas'
-                                    : 'onedrive:Budismo Kadampa/Dharma/Enseñanzas'
-                            "
-                            required
+                        <Label for="ruta">Carpeta</Label>
+                        <div class="flex gap-2">
+                            <Input
+                                id="ruta"
+                                v-model="form.ruta"
+                                class="min-w-0 flex-1 font-mono text-xs"
+                                :placeholder="
+                                    form.tipo === 'local'
+                                        ? 'C:/Users/vos/OneDrive/Budismo Kadampa/Dharma/Enseñanzas'
+                                        : 'onedrive:Budismo Kadampa/Dharma/Enseñanzas'
+                                "
+                                required
+                            />
+                            <Button
+                                v-if="!explorando"
+                                type="button"
+                                variant="outline"
+                                class="shrink-0"
+                                @click="explorando = true"
+                            >
+                                <FolderSearch class="size-4" />
+                                Explorar
+                            </Button>
+                        </div>
+                        <ExploradorDeCarpetas
+                            v-if="explorando"
+                            :key="form.tipo"
+                            :tipo="form.tipo"
+                            :desde="form.ruta"
+                            @elegir="usarCarpeta"
+                            @cancelar="explorando = false"
                         />
                         <InputError :message="form.errors.ruta" />
                     </div>

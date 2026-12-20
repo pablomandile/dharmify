@@ -36,6 +36,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::middleware(['auth', 'verified', 'admin'])->group(function () {
     Route::get('settings/fuentes', [FuenteController::class, 'index'])->name('fuentes.index');
     Route::post('settings/fuentes', [FuenteController::class, 'store'])->name('fuentes.store');
+    Route::get('settings/fuentes/explorar', [FuenteController::class, 'explorar'])->name('fuentes.explorar');
     Route::put('settings/fuentes/{fuente}', [FuenteController::class, 'update'])->name('fuentes.update');
     Route::delete('settings/fuentes/{fuente}', [FuenteController::class, 'destroy'])->name('fuentes.destroy');
     Route::post('settings/fuentes/{fuente}/probar', [FuenteController::class, 'probar'])->name('fuentes.probar');

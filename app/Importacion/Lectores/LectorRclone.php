@@ -216,6 +216,91 @@ class LectorRclone implements LectorDeFuente
         return $proceso->isSuccessful() && trim($proceso->getOutput()) !== '[]';
     }
 
+    /** Los remotos que están en el rclone.conf del servidor. */
+    public function raices(): array
+    {
+        $salida = $this->correr(['listremotes']);
+
+        return array_values(array_map(
+            fn (string $remoto) => ['nombre' => rtrim($remoto, ':'), 'ruta' => $remoto],
+            array_filter(array_map('trim', explode("\n", $salida))),
+        ));
+    }
+
+    /**
+     * Un `lsjson` de un solo nivel: nombres, sin tamaños de carpetas ni fechas.
+     * Un listado recursivo para contar los audios de cada subcarpeta serían
+     * minutos contra la biblioteca real; esto es una llamada de segundos.
+     */
+    public function explorar(string $ruta): array
+    {
+        $items = json_decode($this->correr(['lsjson', $ruta, '--max-depth', '1', '--no-modtime', '--no-mimetype']), true) ?: [];
+
+        // `onedrive:` + `Budismo` → `onedrive:Budismo`; de ahí para abajo, con `/`.
+        $base = str_ends_with($ruta, ':') ? $ruta : rtrim($ruta, '/').'/';
+
+        $carpetas = [];
+        $audios = 0;
+
+        foreach ($items as $item) {
+            $nombre = (string) ($item['Name'] ?? '');
+
+            if ($item['IsDir'] ?? false) {
+                $carpetas[] = ['nombre' => $nombre, 'ruta' => $base.$nombre];
+            } elseif (in_array(mb_strtolower(pathinfo($nombre, PATHINFO_EXTENSION)), self::AUDIO, strict: true)) {
+                $audios++;
+            }
+        }
+
+        usort($carpetas, fn (array $a, array $b) => strnatcasecmp($a['nombre'], $b['nombre']));
+
+        return ['migas' => $this->migas($ruta), 'carpetas' => $carpetas, 'audios' => $audios];
+    }
+
+    /**
+     * `onedrive:Budismo/Dharma` → onedrive › Budismo › Dharma.
+     *
+     * @return list<array{nombre: string, ruta: string}>
+     */
+    private function migas(string $ruta): array
+    {
+        [$remoto, $resto] = explode(':', $ruta, 2) + [1 => ''];
+
+        $acumulada = $remoto.':';
+        $migas = [['nombre' => $remoto, 'ruta' => $acumulada]];
+
+        foreach (array_filter(explode('/', $resto), 'strlen') as $parte) {
+            $acumulada .= str_ends_with($acumulada, ':') ? $parte : '/'.$parte;
+            $migas[] = ['nombre' => $parte, 'ruta' => $acumulada];
+        }
+
+        return $migas;
+    }
+
+    /**
+     * Corre rclone y devuelve lo que escribió, o falla con su propio mensaje,
+     * que dice mejor que nada si falta autorizar, si la carpeta no existe o si
+     * no hay red.
+     *
+     * @param  list<string>  $argumentos
+     */
+    private function correr(array $argumentos): string
+    {
+        if (! $this->binario()) {
+            throw new \RuntimeException('No encontré el binario de rclone. Tiene que estar en bin/rclone del proyecto o en el PATH.');
+        }
+
+        // GOMAXPROCS: menos hilos por proceso, por el límite del hosting (ver cabeceras()).
+        $proceso = new Process([$this->binario(), ...$argumentos], env: ['GOMAXPROCS' => '2'], timeout: 60);
+        $proceso->run();
+
+        if (! $proceso->isSuccessful()) {
+            throw new \RuntimeException(trim($proceso->getErrorOutput()) ?: 'rclone no pudo leer la carpeta.');
+        }
+
+        return $proceso->getOutput();
+    }
+
     /**
      * Primero el binario del proyecto y después el del PATH: así el mismo código
      * anda en Windows y en el hosting, donde rclone es un archivo suelto que se

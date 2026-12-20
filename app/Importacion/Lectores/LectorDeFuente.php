@@ -88,4 +88,30 @@ interface LectorDeFuente
 
     /** Para avisar con claridad cuando la fuente no existe o no se puede leer. */
     public function verificar(string $raiz): ?string;
+
+    /**
+     * Por dónde se empieza a buscar la carpeta de una fuente nueva: los remotos
+     * de rclone, o las carpetas de OneDrive del disco.
+     *
+     * @return list<array{nombre: string, ruta: string}>
+     */
+    public function raices(): array;
+
+    /**
+     * Una carpeta, para elegir la de una fuente sin escribir la ruta a mano:
+     * el camino hasta ella, sus subcarpetas —cada una sería una serie— y
+     * cuántos audios tiene sueltos.
+     *
+     * Las rutas que devuelve son completas, de las que se guardan en la
+     * fuente: elegir una es copiarla tal cual.
+     *
+     * @return array{
+     *     migas: list<array{nombre: string, ruta: string}>,
+     *     carpetas: list<array{nombre: string, ruta: string}>,
+     *     audios: int,
+     * }
+     *
+     * @throws \RuntimeException si la carpeta no se puede leer
+     */
+    public function explorar(string $ruta): array;
 }

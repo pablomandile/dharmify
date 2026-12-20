@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Importacion\EscanearFuente;
+use App\Importacion\RutaDeRclone;
 use App\Models\Fuente;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 /**
  * Las carpetas de OneDrive de donde sale la biblioteca.
@@ -81,6 +85,79 @@ class FuenteController extends Controller
             $problema ? 'error' : 'estado',
             $problema ?? 'La fuente responde bien.',
         );
+    }
+
+    /**
+     * Una carpeta de OneDrive, para elegir la de una fuente nueva navegando en
+     * vez de escribir la ruta. Como el explorador de Puya, pero acá se elige la
+     * carpeta raíz en sí.
+     *
+     * Sin `ruta` arranca por los remotos de rclone (o las carpetas de OneDrive
+     * del disco); si hay uno solo, entra directo, que es el caso de siempre.
+     *
+     * Contesta JSON y no una página: vive adentro del diálogo de agregar
+     * fuente, que no se tiene que cerrar mientras se navega.
+     */
+    public function explorar(Request $request, EscanearFuente $escanear): JsonResponse
+    {
+        $datos = $request->validate([
+            'tipo' => ['required', Rule::in([Fuente::TIPO_RCLONE, Fuente::TIPO_LOCAL])],
+            'ruta' => ['nullable', 'string', 'max:1024'],
+        ]);
+
+        $tipo = $datos['tipo'];
+        $ruta = (string) ($datos['ruta'] ?? '');
+
+        /*
+         * Recorrer el disco del servidor en producción le mostraría a la
+         * pantalla de administración carpetas que no tienen nada que ver con
+         * la biblioteca. Una fuente local es para desarrollo.
+         */
+        abort_if($tipo === Fuente::TIPO_LOCAL && app()->isProduction(), 404);
+
+        // Lo que llega acá va a parar a la línea de comandos de rclone.
+        if ($ruta !== '' && ! ($tipo === Fuente::TIPO_RCLONE ? RutaDeRclone::esValida($ruta) : RutaDeRclone::sinSubir($ruta))) {
+            throw ValidationException::withMessages(['ruta' => 'Esa no es una carpeta que se pueda explorar.']);
+        }
+
+        $lector = $escanear->lectorPara(new Fuente(['tipo' => $tipo]));
+
+        $vacia = ['ruta' => $ruta, 'variasRaices' => false, 'migas' => [], 'carpetas' => [], 'audios' => 0, 'error' => null];
+
+        try {
+            // `listremotes` lee el rclone.conf, no va a la nube: es instantáneo.
+            $raices = $lector->raices();
+
+            if ($ruta === '' && count($raices) !== 1) {
+                return response()->json([
+                    ...$vacia,
+                    'variasRaices' => count($raices) > 1,
+                    'carpetas' => $raices,
+                    'error' => $raices === [] ? $this->sinRaices($tipo) : null,
+                ]);
+            }
+
+            $ruta = $ruta !== '' ? $ruta : $raices[0]['ruta'];
+            $carpeta = $lector->explorar($ruta);
+        } catch (Throwable $e) {
+            return response()->json([...$vacia, 'ruta' => $ruta, 'error' => $e->getMessage()]);
+        }
+
+        return response()->json([
+            // La de la última miga, normalizada: la que se guarda en la fuente.
+            'ruta' => end($carpeta['migas'])['ruta'] ?? $ruta,
+            // Para ofrecer volver a la lista de inicios, sólo si hay de dónde elegir.
+            'variasRaices' => count($raices) > 1,
+            ...$carpeta,
+            'error' => null,
+        ]);
+    }
+
+    private function sinRaices(string $tipo): string
+    {
+        return $tipo === Fuente::TIPO_RCLONE
+            ? 'rclone no tiene ningún remoto configurado. Hay que correr «rclone config» en el servidor.'
+            : 'No encontré la carpeta de OneDrive de esta máquina.';
     }
 
     /**
