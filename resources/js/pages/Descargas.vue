@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { HardDriveDownload, Pause, Play, Trash2 } from '@lucide/vue';
+import {
+    ChevronDown,
+    HardDriveDownload,
+    ListMusic,
+    Pause,
+    Play,
+    Trash2,
+} from '@lucide/vue';
 import { computed, onMounted, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import type { FichaGuardada } from '@/composables/useOffline';
@@ -125,6 +132,22 @@ const quitarLaSerie = async (pistas: FichaGuardada[]) => {
     await cargar();
 };
 
+/*
+ * Todas arrancan cerradas: con varias series bajadas, la lista desplegada es
+ * una pared de audios y no se ve qué hay. Se abre la que se va a escuchar.
+ */
+const abiertas = ref(new Set<number>());
+
+const alternarSerie = (serieId: number) => {
+    const nuevas = new Set(abiertas.value);
+
+    if (!nuevas.delete(serieId)) {
+        nuevas.add(serieId);
+    }
+
+    abiertas.value = nuevas;
+};
+
 const estaSonando = (f: FichaGuardada) =>
     actual.value?.id === f.id && sonando.value;
 </script>
@@ -187,50 +210,83 @@ const estaSonando = (f: FichaGuardada) =>
                 :key="grupo.serieId"
                 class="overflow-hidden rounded-xl border"
             >
-                <div class="flex items-center gap-3 border-b bg-muted/30 p-3">
-                    <div
-                        class="size-12 shrink-0 overflow-hidden rounded-lg bg-linear-to-br from-primary/30 to-transparent"
+                <div
+                    class="flex items-center gap-1 bg-muted/30 p-2 pr-1"
+                    :class="abiertas.has(grupo.serieId) && 'border-b'"
+                >
+                    <button
+                        type="button"
+                        class="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left hover:bg-accent/40"
+                        :aria-expanded="abiertas.has(grupo.serieId)"
+                        :aria-controls="`descargas-${grupo.serieId}`"
+                        @click="alternarSerie(grupo.serieId)"
                     >
-                        <img
-                            v-if="grupo.portada"
-                            :src="grupo.portada"
-                            alt=""
-                            class="size-full object-cover"
-                            onerror="this.style.display = 'none'"
-                        />
-                    </div>
-
-                    <div class="min-w-0 flex-1">
-                        <Link
-                            v-if="grupo.serieId"
-                            :href="`/series/${grupo.serieId}`"
-                            class="font-medium hover:text-primary"
+                        <div
+                            class="size-12 shrink-0 overflow-hidden rounded-lg bg-linear-to-br from-primary/30 to-transparent"
                         >
-                            {{ grupo.serie }}
-                        </Link>
-                        <span v-else class="font-medium">{{
-                            grupo.serie
-                        }}</span>
+                            <img
+                                v-if="grupo.portada"
+                                :src="grupo.portada"
+                                alt=""
+                                class="size-full object-cover"
+                                onerror="this.style.display = 'none'"
+                            />
+                        </div>
 
-                        <p class="text-xs text-muted-foreground">
-                            {{ grupo.pistas.length }}
-                            {{ grupo.pistas.length === 1 ? 'audio' : 'audios' }}
-                            · {{ enMegas(grupo.bytes) }}
-                        </p>
-                    </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="font-medium wrap-break-word">
+                                {{ grupo.serie }}
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                {{ grupo.pistas.length }}
+                                {{
+                                    grupo.pistas.length === 1
+                                        ? 'audio'
+                                        : 'audios'
+                                }}
+                                · {{ enMegas(grupo.bytes) }}
+                            </p>
+                        </div>
+
+                        <ChevronDown
+                            class="size-5 shrink-0 text-muted-foreground transition-transform"
+                            :class="abiertas.has(grupo.serieId) && 'rotate-180'"
+                        />
+                    </button>
+
+                    <Button
+                        v-if="grupo.serieId"
+                        as-child
+                        variant="ghost"
+                        size="icon"
+                        class="size-11 shrink-0"
+                    >
+                        <Link
+                            :href="`/series/${grupo.serieId}`"
+                            :aria-label="`Abrir ${grupo.serie}`"
+                            :title="`Abrir ${grupo.serie}`"
+                        >
+                            <ListMusic class="size-4" />
+                        </Link>
+                    </Button>
 
                     <Button
                         variant="ghost"
-                        size="sm"
+                        size="icon"
+                        class="size-11 shrink-0"
                         :aria-label="`Borrar los audios de ${grupo.serie}`"
+                        title="Liberar espacio"
                         @click="quitarLaSerie(grupo.pistas)"
                     >
                         <Trash2 class="size-4" />
-                        <span class="hidden sm:inline">Liberar espacio</span>
                     </Button>
                 </div>
 
-                <div class="divide-y">
+                <div
+                    v-show="abiertas.has(grupo.serieId)"
+                    :id="`descargas-${grupo.serieId}`"
+                    class="divide-y"
+                >
                     <div
                         v-for="ficha in grupo.pistas"
                         :key="ficha.id"
