@@ -184,7 +184,7 @@ class LectorLocal implements LectorDeFuente
             $resto = ltrim($ruta, '/');
         }
 
-        foreach (array_filter(explode('/', $resto), 'strlen') as $parte) {
+        foreach (array_filter(explode('/', $resto), fn (string $parte) => $parte !== '') as $parte) {
             $acumulada .= '/'.$parte;
             $migas[] = ['nombre' => $parte, 'ruta' => $acumulada];
         }

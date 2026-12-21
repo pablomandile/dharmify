@@ -269,7 +269,7 @@ class LectorRclone implements LectorDeFuente
         $acumulada = $remoto.':';
         $migas = [['nombre' => $remoto, 'ruta' => $acumulada]];
 
-        foreach (array_filter(explode('/', $resto), 'strlen') as $parte) {
+        foreach (array_filter(explode('/', $resto), fn (string $parte) => $parte !== '') as $parte) {
             $acumulada .= str_ends_with($acumulada, ':') ? $parte : '/'.$parte;
             $migas[] = ['nombre' => $parte, 'ruta' => $acumulada];
         }
