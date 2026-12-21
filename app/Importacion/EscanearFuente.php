@@ -90,7 +90,15 @@ class EscanearFuente
             ->first();
 
         $taxonomia = TaxonomiaDeCarpeta::desde($nombre);
-        $titulo = $taxonomia->titulo !== '' ? $taxonomia->titulo : $nombre;
+
+        /*
+         * El título es el nombre entero de la carpeta, no lo que queda después
+         * de sacarle tipo, año y maestros: ese resto a veces era una sigla
+         * pelada ("Summer Festival Brasil 2021 HYT Guenla Jampa - Guen Rabten"
+         * quedaba "Brasil HYT"). La taxonomía se sigue usando para las
+         * etiquetas y los maestros.
+         */
+        $titulo = trim($nombre);
 
         if (! $serie) {
             $serie = Serie::create([

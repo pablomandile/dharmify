@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Importacion\GenerarPortada;
 use App\Models\Fuente;
 use App\Models\Maestro;
 use App\Models\Pista;
@@ -166,7 +167,7 @@ class BibliotecaController extends Controller
      * Queda marcado como manual, que es lo que lo protege: ni el escaneo ni el
      * barrido de etiquetas vuelven a tocarlo.
      */
-    public function renombrar(Request $request, Serie $serie): RedirectResponse
+    public function renombrar(Request $request, Serie $serie, GenerarPortada $generar): RedirectResponse
     {
         abort_unless($this->fuentesVisibles()->contains($serie->fuente_id), 404);
 
@@ -181,6 +182,12 @@ class BibliotecaController extends Controller
             'titulo' => trim($datos['titulo']),
             'titulo_origen' => Serie::TITULO_MANUAL,
         ])->save();
+
+        // Una carátula dibujada lleva el título escrito: con el viejo quedaría
+        // desmintiendo al nuevo. Es todo GD, sin tocar la nube.
+        if ($serie->portada_origen === Serie::PORTADA_GENERADA) {
+            $generar($serie->load('maestros'));
+        }
 
         return back()->with('estado', 'Título actualizado.');
     }

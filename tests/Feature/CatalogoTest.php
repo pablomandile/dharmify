@@ -89,8 +89,26 @@ class CatalogoTest extends TestCase
         $serie = Serie::where('anio', 2013)->firstOrFail();
 
         $this->assertSame('retiro', $serie->tipo);
-        $this->assertSame('Vacuidad', $serie->titulo);
+        // El título es la carpeta entera; la taxonomía va a las etiquetas.
+        $this->assertSame('Retiro de Vacuidad 2013 Guen Togden', $serie->titulo);
+        $this->assertSame(2013, $serie->anio);
         $this->assertSame(['Guen Togden'], $serie->maestros->pluck('nombre')->all());
+    }
+
+    /** Las series que ya tenían el título recortado lo recuperan al refrescar. */
+    public function test_refrescar_devuelve_el_nombre_entero_a_un_titulo_recortado(): void
+    {
+        $fuente = $this->fuente();
+        app(EscanearFuente::class)($fuente);
+
+        Serie::where('anio', 2013)->update(['titulo' => 'Vacuidad']);
+
+        app(EscanearFuente::class)($fuente->fresh());
+
+        $this->assertSame(
+            'Retiro de Vacuidad 2013 Guen Togden',
+            Serie::where('anio', 2013)->value('titulo'),
+        );
     }
 
     /**

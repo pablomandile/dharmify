@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Importacion\EscanearFuente;
 use App\Importacion\ExtraerTitulo;
+use App\Importacion\GenerarPortada;
 use App\Models\Fuente;
 use App\Models\Serie;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -75,8 +77,8 @@ class TituloDesdeLaEtiquetaTest extends TestCase
 
         $serie = Serie::firstOrFail();
 
-        // El parser saca el título del nombre de la carpeta, con su typo incluido.
-        $this->assertSame('Talk at Cambrigde University', $serie->titulo);
+        // El título es el nombre de la carpeta, con su typo incluido.
+        $this->assertSame(self::CARPETA, $serie->titulo);
 
         $serie->forceFill([
             'titulo' => 'Talk at the University of Cambridge',
@@ -188,6 +190,31 @@ class TituloDesdeLaEtiquetaTest extends TestCase
 
         $this->assertSame('Talk at the University of Cambridge', $serie->titulo);
         $this->assertSame(Serie::TITULO_MANUAL, $serie->titulo_origen);
+    }
+
+    /** La carátula dibujada lleva el título escrito: se redibuja con el nuevo. */
+    public function test_renombrar_redibuja_la_caratula_generada_y_no_toca_un_flyer(): void
+    {
+        Storage::fake('local');
+        app(EscanearFuente::class)($this->fuente());
+
+        $serie = Serie::firstOrFail();
+        app(GenerarPortada::class)($serie);
+        $antes = Storage::disk('local')->get($serie->fresh()->portada);
+
+        $admin = User::factory()->create(['rol' => User::ROL_ADMIN]);
+        $this->actingAs($admin)->patch("/series/{$serie->id}", ['titulo' => 'Otro título bien distinto']);
+
+        $this->assertNotSame($antes, Storage::disk('local')->get($serie->fresh()->portada));
+
+        // Un flyer de verdad no se toca.
+        Storage::disk('local')->put('portadas/flyer.jpg', 'flyer');
+        $serie->forceFill(['portada' => 'portadas/flyer.jpg', 'portada_origen' => Serie::PORTADA_ARCHIVO])->save();
+
+        $this->actingAs($admin)->patch("/series/{$serie->id}", ['titulo' => 'Y otro más']);
+
+        $this->assertSame('portadas/flyer.jpg', $serie->fresh()->portada);
+        $this->assertSame('flyer', Storage::disk('local')->get('portadas/flyer.jpg'));
     }
 
     /** Lo que hace que corregir a mano valga la pena: que no lo pise nada. */

@@ -504,8 +504,12 @@ const subirPortada = (evento: Event) => {
                     El nombre original de la carpeta, que suele traer sede, semana
                     o el evento completo: datos que el título ya no muestra y que
                     a veces son la única forma de reconocer una grabación.
+                    Si el título ya es la carpeta entera, repetirla no suma nada.
                 -->
-                <p class="mt-3 font-mono text-xs text-muted-foreground/70">
+                <p
+                    v-if="serie.carpeta && serie.carpeta !== serie.titulo"
+                    class="mt-3 font-mono text-xs text-muted-foreground/70"
+                >
                     {{ serie.carpeta }}
                 </p>
             </div>
